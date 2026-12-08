@@ -1,0 +1,1706 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Royal Ludo — Classic Board Game</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at top, #1e1b4b 0%, #090d16 65%, #05070c 100%);
+            color: #f8fafc;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+            overflow-x: hidden;
+        }
+
+        .font-royal {
+            font-family: 'Cinzel', serif;
+        }
+
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.82);
+            backdrop-filter: blur(14px);
+            border: 1px solid rgba(250, 204, 21, 0.22);
+            box-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        }
+
+        .board-frame {
+            position: relative;
+            width: 100%;
+            max-width: min(94vw, 66vh, 610px);
+            aspect-ratio: 1 / 1;
+            border-radius: 1.15rem;
+            padding: 8px;
+            background: linear-gradient(145deg, #b45309, #78350f 45%, #451a03);
+            box-shadow:
+                0 25px 60px -10px rgba(0, 0, 0, 0.9),
+                0 0 0 2px rgba(251, 191, 36, 0.45),
+                inset 0 2px 4px rgba(254, 240, 138, 0.35);
+        }
+
+        .board-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            border-radius: 0.75rem;
+            overflow: hidden;
+            background-color: #fdfbf7;
+            box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.35);
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+        }
+
+        /* 3D Styled Interactive Dice */
+        .dice-btn {
+            width: 68px;
+            height: 68px;
+            border-radius: 16px;
+            background: linear-gradient(145deg, #ffffff, #e2e8f0);
+            box-shadow:
+                0 8px 0 #94a3b8,
+                0 14px 24px rgba(0, 0, 0, 0.65),
+                inset 0 2px 3px #ffffff;
+            transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.12s ease;
+            position: relative;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            padding: 10px;
+            gap: 3px;
+        }
+
+        .dice-btn:not(:disabled):hover {
+            transform: translateY(-2px);
+        }
+
+        .dice-btn:not(:disabled):active {
+            transform: translateY(5px);
+            box-shadow:
+                0 3px 0 #94a3b8,
+                0 6px 12px rgba(0, 0, 0, 0.6),
+                inset 0 2px 3px #ffffff;
+        }
+
+        .dice-btn:disabled {
+            opacity: 0.85;
+            cursor: default;
+        }
+
+        .dice-rolling {
+            animation: diceTumble 0.38s ease-in-out infinite;
+        }
+
+        @keyframes diceTumble {
+            0%   { transform: rotate(0deg) scale(1.06); }
+            25%  { transform: rotate(-14deg) scale(1.12); }
+            50%  { transform: rotate(12deg) scale(1.08); }
+            75%  { transform: rotate(-8deg) scale(1.12); }
+            100% { transform: rotate(0deg) scale(1.06); }
+        }
+
+        .pip {
+            width: 100%;
+            height: 100%;
+            border-radius: 9999px;
+            background: radial-gradient(circle at 35% 35%, #334155, #0f172a);
+            box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.7);
+            opacity: 0;
+            transform: scale(0.5);
+            transition: opacity 0.1s ease, transform 0.12s ease;
+        }
+
+        .pip.active {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .pip.red-pip {
+            background: radial-gradient(circle at 35% 35%, #ef4444, #991b1b);
+        }
+
+        .pulse-ring {
+            animation: pulseGlow 1.5s infinite;
+        }
+
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.55); }
+            50%      { box-shadow: 0 0 0 8px rgba(250, 204, 21, 0); }
+        }
+
+        /* Custom Scrollbar for Event Log */
+        .thin-scroll::-webkit-scrollbar {
+            width: 4px;
+        }
+        .thin-scroll::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.4);
+        }
+        .thin-scroll::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.3);
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-between py-2.5 px-3 sm:py-4 sm:px-6">
+
+    <!-- Top Navigation Bar -->
+    <header class="w-full max-w-5xl flex items-center justify-between gap-2 mb-2">
+        <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-amber-400 via-yellow-500 to-amber-600 flex items-center justify-center shadow-lg shadow-amber-500/25 border border-amber-200/40">
+                <svg class="w-5 h-5 sm:w-6 sm:h-6 text-slate-950" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z"/>
+                </svg>
+            </div>
+            <div>
+                <h1 class="font-royal text-lg sm:text-2xl font-extrabold tracking-wide bg-gradient-to-r from-amber-200 via-yellow-400 to-amber-300 bg-clip-text text-transparent">
+                    ROYAL LUDO
+                </h1>
+                <p class="text-[11px] text-slate-400 hidden sm:block">Classic Royal Championship Edition</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 sm:gap-2">
+            <!-- Auto-Move Toggle -->
+            <label class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800/90 border border-slate-700 text-xs font-medium text-slate-200 cursor-pointer hover:bg-slate-700/90 transition" title="Automatically move when only 1 legal option exists">
+                <input id="autoMoveToggle" type="checkbox" checked class="accent-amber-400 w-3.5 h-3.5 rounded cursor-pointer">
+                <span>Auto-Move</span>
+            </label>
+
+            <!-- Sound Toggle -->
+            <button id="btnSound" title="Mute / Unmute Sound" class="p-2 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-slate-200 hover:text-white transition cursor-pointer">
+                <svg id="iconSoundOn" class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/>
+                </svg>
+                <svg id="iconSoundOff" class="w-4 h-4 hidden text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6"/>
+                </svg>
+            </button>
+
+            <!-- Setup Modal Button -->
+            <button id="btnOpenSetup" class="px-3 py-2 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-amber-300 hover:text-amber-200 transition cursor-pointer">
+                New Game
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Content Area: Board + Control Sidebar -->
+    <main class="w-full max-w-5xl flex-1 flex flex-col lg:flex-row items-center justify-center gap-4 lg:gap-7 my-auto">
+
+        <!-- Left/Center: 15x15 Royal Ludo Board -->
+        <div class="board-frame flex-shrink-0">
+            <div id="boardContainer" class="board-inner">
+                <canvas id="ludoCanvas"></canvas>
+            </div>
+        </div>
+
+        <!-- Right/Bottom: Dice Controller, Scoreboard & Event Log -->
+        <aside class="w-full max-w-[min(94vw,610px)] lg:w-80 flex flex-col gap-3">
+
+            <!-- Active Turn & Dice Card -->
+            <div id="turnCard" class="glass-panel rounded-2xl p-3.5 sm:p-4 flex items-center justify-between gap-3 transition-all duration-300">
+                <div class="flex-1 min-w-0">
+                    <div class="flex items-center gap-2 mb-1">
+                        <span id="turnColorDot" class="w-3.5 h-3.5 rounded-full bg-rose-500 ring-2 ring-white/40 flex-shrink-0"></span>
+                        <span id="turnBadge" class="text-[11px] font-bold uppercase tracking-wider text-amber-300">RED'S TURN</span>
+                    </div>
+                    <h2 id="turnPlayerName" class="text-base sm:text-lg font-extrabold text-white truncate">Player 1</h2>
+                    <p id="turnInstruction" class="text-xs text-slate-300 mt-0.5 leading-snug">Click dice or press Space to roll!</p>
+                </div>
+
+                <!-- Interactive 3D Dice Button -->
+                <div class="flex flex-col items-center gap-1 flex-shrink-0">
+                    <button id="diceBtn" aria-label="Roll Dice" class="dice-btn pulse-ring cursor-pointer">
+                        <span class="pip" data-pip="0"></span>
+                        <span class="pip" data-pip="1"></span>
+                        <span class="pip" data-pip="2"></span>
+                        <span class="pip" data-pip="3"></span>
+                        <span class="pip" data-pip="4"></span>
+                        <span class="pip" data-pip="5"></span>
+                        <span class="pip" data-pip="6"></span>
+                        <span class="pip" data-pip="7"></span>
+                        <span class="pip" data-pip="8"></span>
+                    </button>
+                    <span id="diceLabel" class="text-[10px] font-bold uppercase tracking-widest text-amber-300/90">ROLL</span>
+                </div>
+            </div>
+
+            <!-- Player Standings (Tokens Home 0/4) -->
+            <div class="glass-panel rounded-2xl p-3 sm:p-3.5">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Royal Standings</span>
+                    <span class="text-[10px] text-slate-400">Tokens Home</span>
+                </div>
+                <div id="scoreboardList" class="grid grid-cols-2 lg:grid-cols-1 gap-2">
+                    <!-- Populated dynamically -->
+                </div>
+            </div>
+
+            <!-- Live Match Feed -->
+            <div class="glass-panel rounded-2xl p-3 sm:p-3.5 hidden sm:flex flex-col">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Match Chronicle</span>
+                    <span class="text-[10px] text-slate-500">Space = Roll</span>
+                </div>
+                <div id="eventLog" class="h-24 overflow-y-auto thin-scroll space-y-1 text-xs text-slate-300 pr-1">
+                    <!-- Event entries -->
+                </div>
+            </div>
+
+        </aside>
+    </main>
+
+    <!-- Game Setup Modal -->
+    <div id="setupModal" class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="glass-panel w-full max-w-md rounded-3xl p-5 sm:p-6 border border-amber-400/30 shadow-2xl">
+            <div class="text-center mb-5">
+                <span class="px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-widest bg-amber-500/20 text-amber-300 border border-amber-400/30">
+                    Royal Match Setup
+                </span>
+                <h2 class="font-royal text-2xl sm:text-3xl font-extrabold text-white mt-2">Configure Your Table</h2>
+                <p class="text-xs text-slate-400 mt-1">Choose player count, names, and Human or Smart AI seats.</p>
+            </div>
+
+            <!-- Player Count Selector -->
+            <div class="mb-4">
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Number of Players</label>
+                <div class="grid grid-cols-3 gap-2" id="playerCountGroup">
+                    <button type="button" data-count="2" class="count-btn py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer bg-slate-800/80 border-slate-700 text-slate-300 hover:bg-slate-700">
+                        2 Players
+                    </button>
+                    <button type="button" data-count="3" class="count-btn py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer bg-slate-800/80 border-slate-700 text-slate-300 hover:bg-slate-700">
+                        3 Players
+                    </button>
+                    <button type="button" data-count="4" class="count-btn py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer bg-amber-500/20 border-amber-400 text-amber-300">
+                        4 Players
+                    </button>
+                </div>
+            </div>
+
+            <!-- Seat Configurations -->
+            <div id="seatConfigs" class="space-y-2.5 mb-6">
+                <!-- Populated dynamically -->
+            </div>
+
+            <button id="btnStartMatch" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-400 hover:from-amber-400 hover:to-yellow-300 text-slate-950 font-extrabold text-sm sm:text-base tracking-wide shadow-lg shadow-amber-500/30 transform active:scale-98 transition cursor-pointer">
+                BEGIN ROYAL MATCH
+            </button>
+        </div>
+    </div>
+
+    <!-- Victory & Rankings Modal -->
+    <div id="victoryModal" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="glass-panel w-full max-w-md rounded-3xl p-6 text-center border border-amber-400/40 shadow-2xl relative overflow-hidden">
+            <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-amber-300 to-amber-600 flex items-center justify-center shadow-lg shadow-amber-500/30 mb-3">
+                <svg class="w-9 h-9 text-slate-950" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z"/>
+                </svg>
+            </div>
+            <span class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest bg-amber-500/20 text-amber-300 border border-amber-400/30">
+                Match Complete
+            </span>
+            <h2 id="winnerHeadline" class="font-royal text-2xl sm:text-3xl font-extrabold text-white mt-2">
+                Red Wins!
+            </h2>
+            <p class="text-xs text-slate-400 mt-1 mb-4">Final Royal Standings</p>
+
+            <div id="finalRankingsList" class="space-y-2 text-left mb-6">
+                <!-- Rankings injected here -->
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <button id="btnPlayAgain" class="py-3 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-slate-950 font-extrabold text-xs sm:text-sm shadow-lg shadow-amber-500/25 transition cursor-pointer">
+                    PLAY AGAIN
+                </button>
+                <button id="btnChangeSetup" class="py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-xs sm:text-sm transition cursor-pointer">
+                    CHANGE SETUP
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. WEB AUDIO SYNTHESIZER (Zero External Assets)
+         * ============================================================================
+         */
+        class LudoAudio {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            tone(freq, type, duration, vol = 0.14, endFreq = null, delay = 0) {
+                if (this.muted) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const t0 = this.ctx.currentTime + delay;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, t0);
+                if (endFreq) {
+                    osc.frequency.exponentialRampToValueAtTime(endFreq, t0 + duration);
+                }
+
+                gain.gain.setValueAtTime(vol, t0);
+                gain.gain.exponentialRampToValueAtTime(0.001, t0 + duration);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(t0);
+                osc.stop(t0 + duration);
+            }
+
+            diceRoll() {
+                for (let i = 0; i < 5; i++) {
+                    this.tone(180 + Math.random() * 140, 'triangle', 0.045, 0.1, 90, i * 0.065);
+                }
+            }
+
+            hop(stepIndex = 0) {
+                const pitch = 380 + stepIndex * 28;
+                this.tone(pitch, 'sine', 0.075, 0.14, pitch * 1.25, 0);
+            }
+
+            deploy() {
+                this.tone(330, 'triangle', 0.1, 0.15, null, 0);
+                this.tone(523.25, 'triangle', 0.16, 0.16, null, 0.08);
+            }
+
+            capture() {
+                this.tone(540, 'sawtooth', 0.14, 0.16, 130, 0);
+                this.tone(220, 'square', 0.22, 0.14, 65, 0.1);
+            }
+
+            safeStar() {
+                this.tone(659.25, 'sine', 0.14, 0.13, null, 0);
+                this.tone(880, 'sine', 0.2, 0.14, null, 0.07);
+            }
+
+            homeGoal() {
+                const chord = [523.25, 659.25, 783.99, 1046.5];
+                chord.forEach((n, idx) => {
+                    this.tone(n, 'triangle', 0.16, 0.15, null, idx * 0.06);
+                });
+            }
+
+            victoryFanfare() {
+                const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+                const times = [0, 0.11, 0.22, 0.34, 0.50, 0.64];
+                notes.forEach((n, i) => {
+                    this.tone(n, 'triangle', 0.24, 0.18, null, times[i]);
+                });
+            }
+        }
+
+        const audio = new LudoAudio();
+
+        /**
+         * ============================================================================
+         * 2. AUTHENTIC 15x15 LUDO COORDINATE TOPOLOGY & CONSTANTS
+         * ============================================================================
+         */
+        const COLOR_META = {
+            RED: {
+                id: 'RED',
+                label: 'Red',
+                primary: '#e11d48',
+                light: '#ffe4e6',
+                dark: '#881337',
+                ring: '#fda4af',
+                startIdx: 0,
+                yardSlots: [
+                    { col: 2.0, row: 2.0 },
+                    { col: 4.0, row: 2.0 },
+                    { col: 2.0, row: 4.0 },
+                    { col: 4.0, row: 4.0 }
+                ],
+                homeStretch: [
+                    { col: 1, row: 7 },
+                    { col: 2, row: 7 },
+                    { col: 3, row: 7 },
+                    { col: 4, row: 7 },
+                    { col: 5, row: 7 }
+                ],
+                goalSpot: { col: 6.15, row: 7.5 }
+            },
+            GREEN: {
+                id: 'GREEN',
+                label: 'Green',
+                primary: '#10b981',
+                light: '#d1fae5',
+                dark: '#064e3b',
+                ring: '#6ee7b7',
+                startIdx: 13,
+                yardSlots: [
+                    { col: 11.0, row: 2.0 },
+                    { col: 13.0, row: 2.0 },
+                    { col: 11.0, row: 4.0 },
+                    { col: 13.0, row: 4.0 }
+                ],
+                homeStretch: [
+                    { col: 7, row: 1 },
+                    { col: 7, row: 2 },
+                    { col: 7, row: 3 },
+                    { col: 7, row: 4 },
+                    { col: 7, row: 5 }
+                ],
+                goalSpot: { col: 7.5, row: 6.15 }
+            },
+            YELLOW: {
+                id: 'YELLOW',
+                label: 'Yellow',
+                primary: '#eab308',
+                light: '#fef9c3',
+                dark: '#713f12',
+                ring: '#fde047',
+                startIdx: 26,
+                yardSlots: [
+                    { col: 11.0, row: 11.0 },
+                    { col: 13.0, row: 11.0 },
+                    { col: 11.0, row: 13.0 },
+                    { col: 13.0, row: 13.0 }
+                ],
+                homeStretch: [
+                    { col: 13, row: 7 },
+                    { col: 12, row: 7 },
+                    { col: 11, row: 7 },
+                    { col: 10, row: 7 },
+                    { col: 9, row: 7 }
+                ],
+                goalSpot: { col: 8.85, row: 7.5 }
+            },
+            BLUE: {
+                id: 'BLUE',
+                label: 'Blue',
+                primary: '#2563eb',
+                light: '#dbeafe',
+                dark: '#1e3a8a',
+                ring: '#93c5fd',
+                startIdx: 39,
+                yardSlots: [
+                    { col: 2.0, row: 11.0 },
+                    { col: 4.0, row: 11.0 },
+                    { col: 2.0, row: 13.0 },
+                    { col: 4.0, row: 13.0 }
+                ],
+                homeStretch: [
+                    { col: 7, row: 13 },
+                    { col: 7, row: 12 },
+                    { col: 7, row: 11 },
+                    { col: 7, row: 10 },
+                    { col: 7, row: 9 }
+                ],
+                goalSpot: { col: 7.5, row: 8.85 }
+            }
+        };
+
+        // 52-Square Outer Clockwise Track (0-indexed from Red's Starting Square at [1, 6])
+        const MAIN_TRACK = [
+            // Left arm top row moving right (0..4) -> 0 is Red Start
+            { col: 1, row: 6 }, { col: 2, row: 6 }, { col: 3, row: 6 }, { col: 4, row: 6 }, { col: 5, row: 6 },
+            // Top arm left column moving up (5..10)
+            { col: 6, row: 5 }, { col: 6, row: 4 }, { col: 6, row: 3 }, { col: 6, row: 2 }, { col: 6, row: 1 }, { col: 6, row: 0 },
+            // Top bridge (11)
+            { col: 7, row: 0 },
+            // Top arm right column moving down (12..17) -> 13 is Green Start
+            { col: 8, row: 0 }, { col: 8, row: 1 }, { col: 8, row: 2 }, { col: 8, row: 3 }, { col: 8, row: 4 }, { col: 8, row: 5 },
+            // Right arm top row moving right (18..23)
+            { col: 9, row: 6 }, { col: 10, row: 6 }, { col: 11, row: 6 }, { col: 12, row: 6 }, { col: 13, row: 6 }, { col: 14, row: 6 },
+            // Right bridge (24)
+            { col: 14, row: 7 },
+            // Right arm bottom row moving left (25..30) -> 26 is Yellow Start
+            { col: 14, row: 8 }, { col: 13, row: 8 }, { col: 12, row: 8 }, { col: 11, row: 8 }, { col: 10, row: 8 }, { col: 9, row: 8 },
+            // Bottom arm right column moving down (31..36)
+            { col: 8, row: 9 }, { col: 8, row: 10 }, { col: 8, row: 11 }, { col: 8, row: 12 }, { col: 8, row: 13 }, { col: 8, row: 14 },
+            // Bottom bridge (37)
+            { col: 7, row: 14 },
+            // Bottom arm left column moving up (38..43) -> 39 is Blue Start
+            { col: 6, row: 14 }, { col: 6, row: 13 }, { col: 6, row: 12 }, { col: 6, row: 11 }, { col: 6, row: 10 }, { col: 6, row: 9 },
+            // Left arm bottom row moving left (44..49)
+            { col: 5, row: 8 }, { col: 4, row: 8 }, { col: 3, row: 8 }, { col: 2, row: 8 }, { col: 1, row: 8 }, { col: 0, row: 8 },
+            // Left bridge (50) and entry square before Red start (51)
+            { col: 0, row: 7 }, { col: 0, row: 6 }
+        ];
+
+        // 8 Authentic Safe Squares: 4 Colored Starts (0, 13, 26, 39) + 4 Star Squares (8, 21, 34, 47)
+        const SAFE_INDICES = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
+        const STAR_ONLY_INDICES = new Set([8, 21, 34, 47]);
+
+        // Dice Pip Layouts (3x3 grid indices 0..8)
+        const DICE_PIPS = {
+            1: [4],
+            2: [2, 6],
+            3: [2, 4, 6],
+            4: [0, 2, 6, 8],
+            5: [0, 2, 4, 6, 8],
+            6: [0, 2, 3, 5, 6, 8]
+        };
+
+        /**
+         * ============================================================================
+         * 3. GAME STATE & CONFIGURATION
+         * ============================================================================
+         */
+        let setupConfig = {
+            count: 4,
+            seats: {
+                RED:    { name: 'Player 1', isAI: false },
+                GREEN:  { name: 'Emerald Bot', isAI: true },
+                YELLOW: { name: 'Solaris Bot', isAI: true },
+                BLUE:   { name: 'Cobalt Bot', isAI: true }
+            }
+        };
+
+        let players = [];        // Active player objects in turn order
+        let currentTurnIdx = 0;  // Index into players[]
+        let phase = 'SETUP';     // 'SETUP' | 'WAITING_ROLL' | 'ROLLING' | 'SELECT_TOKEN' | 'ANIMATING' | 'GAME_OVER'
+        let diceValue = 6;
+        let consecutiveSixes = 0;
+        let validMoves = [];     // Array of { token, fromStep, toStep, moveType, capturedTokens }
+        let finishOrder = [];    // Array of player IDs in finishing order
+        let confetti = [];       // Victory confetti particles
+        let pulseTime = 0;
+        let lastFrameTs = 0;
+
+        // DOM Elements
+        const canvas = document.getElementById('ludoCanvas');
+        const ctx = canvas.getContext('2d');
+        const boardContainer = document.getElementById('boardContainer');
+
+        const diceBtn = document.getElementById('diceBtn');
+        const diceLabel = document.getElementById('diceLabel');
+        const turnColorDot = document.getElementById('turnColorDot');
+        const turnBadge = document.getElementById('turnBadge');
+        const turnPlayerName = document.getElementById('turnPlayerName');
+        const turnInstruction = document.getElementById('turnInstruction');
+        const scoreboardList = document.getElementById('scoreboardList');
+        const eventLog = document.getElementById('eventLog');
+        const autoMoveToggle = document.getElementById('autoMoveToggle');
+
+        const setupModal = document.getElementById('setupModal');
+        const seatConfigsEl = document.getElementById('seatConfigs');
+        const victoryModal = document.getElementById('victoryModal');
+        const winnerHeadline = document.getElementById('winnerHeadline');
+        const finalRankingsList = document.getElementById('finalRankingsList');
+
+        /**
+         * ============================================================================
+         * 4. COORDINATE HELPERS & PATH MAPPING
+         * ============================================================================
+         */
+        // Step progress per token:
+        // -1       = Inside Home Yard
+        // 0..50    = 51 steps along the outer MAIN_TRACK
+        // 51..55   = 5 colored home stretch squares
+        // 56       = Central Home Goal Triangle (Finished!)
+        function getGlobalTrackIndex(colorId, step) {
+            if (step < 0 || step > 50) return null;
+            return (COLOR_META[colorId].startIdx + step) % 52;
+        }
+
+        function getBoardCoords(colorId, tokenIdx, step) {
+            const meta = COLOR_META[colorId];
+            if (step === -1) {
+                // Yard slots are centered at 2x2 intersections; convert to cell center (+0.5)
+                const slot = meta.yardSlots[tokenIdx];
+                return { col: slot.col + 0.5, row: slot.row + 0.5 };
+            }
+            if (step >= 0 && step <= 50) {
+                const gIdx = getGlobalTrackIndex(colorId, step);
+                const cell = MAIN_TRACK[gIdx];
+                return { col: cell.col + 0.5, row: cell.row + 0.5 };
+            }
+            if (step >= 51 && step <= 55) {
+                const cell = meta.homeStretch[step - 51];
+                return { col: cell.col + 0.5, row: cell.row + 0.5 };
+            }
+            // Step 56: Central Goal Triangle
+            const goal = meta.goalSpot;
+            // Spread finished tokens neatly inside their triangle
+            const spread = (tokenIdx - 1.5) * 0.24;
+            if (colorId === 'RED' || colorId === 'YELLOW') {
+                return { col: goal.col, row: goal.row + spread };
+            } else {
+                return { col: goal.col + spread, row: goal.row };
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 5. SETUP MODAL UI & INITIALIZATION
+         * ============================================================================
+         */
+        function getActiveColorKeys(count) {
+            if (count === 2) return ['RED', 'YELLOW']; // Authentic diagonal 2-player duel
+            if (count === 3) return ['RED', 'GREEN', 'YELLOW'];
+            return ['RED', 'GREEN', 'YELLOW', 'BLUE'];
+        }
+
+        function renderSetupSeats() {
+            const activeColors = getActiveColorKeys(setupConfig.count);
+
+            document.querySelectorAll('.count-btn').forEach(btn => {
+                const c = parseInt(btn.dataset.count, 10);
+                if (c === setupConfig.count) {
+                    btn.className = 'count-btn py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer bg-amber-500/20 border-amber-400 text-amber-300';
+                } else {
+                    btn.className = 'count-btn py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer bg-slate-800/80 border-slate-700 text-slate-300 hover:bg-slate-700';
+                }
+            });
+
+            seatConfigsEl.innerHTML = '';
+            activeColors.forEach(colorId => {
+                const meta = COLOR_META[colorId];
+                const seat = setupConfig.seats[colorId];
+
+                const row = document.createElement('div');
+                row.className = 'flex items-center gap-2.5 bg-slate-900/80 border border-slate-700/80 rounded-xl p-2.5';
+                row.innerHTML = `
+                    <span class="w-4 h-4 rounded-full flex-shrink-0 ring-2 ring-white/30" style="background-color: ${meta.primary}"></span>
+                    <input type="text" maxlength="16" value="${seat.name}" data-seat-name="${colorId}"
+                        class="flex-1 min-w-0 bg-slate-800/90 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs sm:text-sm font-semibold text-white focus:outline-none focus:border-amber-400"
+                        placeholder="${meta.label} Name">
+                    <button type="button" data-seat-type="${colorId}"
+                        class="px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer flex items-center gap-1.5 ${
+                            seat.isAI
+                                ? 'bg-indigo-500/20 border-indigo-400/50 text-indigo-300'
+                                : 'bg-emerald-500/20 border-emerald-400/50 text-emerald-300'
+                        }">
+                        ${seat.isAI ? '🤖 AI Bot' : '👤 Human'}
+                    </button>
+                `;
+                seatConfigsEl.appendChild(row);
+            });
+
+            // Bind input & toggle listeners
+            seatConfigsEl.querySelectorAll('input[data-seat-name]').forEach(inp => {
+                inp.addEventListener('input', (e) => {
+                    const cid = e.target.dataset.seatName;
+                    setupConfig.seats[cid].name = e.target.value;
+                });
+            });
+
+            seatConfigsEl.querySelectorAll('button[data-seat-type]').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const cid = e.currentTarget.dataset.seatType;
+                    setupConfig.seats[cid].isAI = !setupConfig.seats[cid].isAI;
+                    // Update default name if user hasn't customized it
+                    const currentName = setupConfig.seats[cid].name.trim();
+                    const defaults = ['Player 1', 'Player 2', 'Player 3', 'Player 4', 'Crimson Bot', 'Emerald Bot', 'Solaris Bot', 'Cobalt Bot'];
+                    if (defaults.includes(currentName) || currentName === '') {
+                        const botNames = { RED: 'Crimson Bot', GREEN: 'Emerald Bot', YELLOW: 'Solaris Bot', BLUE: 'Cobalt Bot' };
+                        const humanNames = { RED: 'Player 1', GREEN: 'Player 2', YELLOW: 'Player 3', BLUE: 'Player 4' };
+                        setupConfig.seats[cid].name = setupConfig.seats[cid].isAI ? botNames[cid] : humanNames[cid];
+                    }
+                    renderSetupSeats();
+                });
+            });
+        }
+
+        function startMatch() {
+            audio.init();
+            const activeColors = getActiveColorKeys(setupConfig.count);
+
+            players = activeColors.map(colorId => {
+                const seat = setupConfig.seats[colorId];
+                const cleanName = seat.name.trim() || `${COLOR_META[colorId].label} Player`;
+                return {
+                    id: colorId,
+                    name: cleanName,
+                    isAI: seat.isAI,
+                    tokens: [0, 1, 2, 3].map(idx => {
+                        const pos = getBoardCoords(colorId, idx, -1);
+                        return {
+                            id: `${colorId}_${idx}`,
+                            colorId,
+                            index: idx,
+                            step: -1,
+                            renderCol: pos.col,
+                            renderRow: pos.row,
+                            scale: 1
+                        };
+                    })
+                };
+            });
+
+            currentTurnIdx = 0;
+            consecutiveSixes = 0;
+            validMoves = [];
+            finishOrder = [];
+            confetti = [];
+            diceValue = 6;
+            renderDiceFace(6);
+
+            eventLog.innerHTML = '';
+            logEvent(`Royal Match started with ${players.length} players!`, '#fbbf24');
+
+            setupModal.classList.add('hidden');
+            victoryModal.classList.add('hidden');
+
+            beginTurn();
+        }
+
+        /**
+         * ============================================================================
+         * 6. TURN ENGINE, DICE ROLLING & MOVE VALIDATION
+         * ============================================================================
+         */
+        function getCurrentPlayer() {
+            return players[currentTurnIdx];
+        }
+
+        function logEvent(text, accentColor = '#cbd5e1') {
+            const item = document.createElement('div');
+            item.className = 'flex items-start gap-1.5 leading-snug';
+            item.innerHTML = `<span class="mt-1 w-1.5 h-1.5 rounded-full flex-shrink-0" style="background:${accentColor}"></span><span>${text}</span>`;
+            eventLog.prepend(item);
+            if (eventLog.children.length > 35) {
+                eventLog.removeChild(eventLog.lastChild);
+            }
+        }
+
+        function updateHUD() {
+            const p = getCurrentPlayer();
+            if (!p) return;
+            const meta = COLOR_META[p.id];
+
+            turnColorDot.style.backgroundColor = meta.primary;
+            turnBadge.textContent = `${meta.label.toUpperCase()}'S TURN ${p.isAI ? '• AI' : ''}`;
+            turnBadge.style.color = meta.ring;
+            turnPlayerName.textContent = p.name;
+
+            // Update Scoreboard
+            scoreboardList.innerHTML = '';
+            players.forEach((pl, idx) => {
+                const plMeta = COLOR_META[pl.id];
+                const homeCount = pl.tokens.filter(t => t.step === 56).length;
+                const isTurn = (idx === currentTurnIdx && phase !== 'GAME_OVER');
+                const rankIdx = finishOrder.indexOf(pl.id);
+
+                const card = document.createElement('div');
+                card.className = `flex items-center justify-between px-2.5 py-2 rounded-xl border transition ${
+                    isTurn
+                        ? 'bg-slate-800/95 border-amber-400/70 shadow-md'
+                        : 'bg-slate-900/60 border-slate-800'
+                }`;
+
+                let statusText = `${homeCount}/4`;
+                if (rankIdx !== -1) {
+                    const medals = ['🥇 1st', '🥈 2nd', '🥉 3rd', '4th'];
+                    statusText = medals[rankIdx];
+                }
+
+                card.innerHTML = `
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-3 h-3 rounded-full flex-shrink-0" style="background:${plMeta.primary}"></span>
+                        <span class="text-xs font-bold text-slate-100 truncate">${pl.name}</span>
+                        ${pl.isAI ? '<span class="text-[9px] px-1.5 py-0.2 rounded bg-indigo-500/20 text-indigo-300 font-semibold">AI</span>' : ''}
+                    </div>
+                    <div class="flex items-center gap-1.5 flex-shrink-0">
+                        <div class="flex gap-0.5">
+                            ${[0,1,2,3].map(i => `
+                                <span class="w-2 h-2 rounded-full ${i < homeCount ? '' : 'opacity-25'}" style="background:${plMeta.primary}"></span>
+                            `).join('')}
+                        </div>
+                        <span class="text-xs font-extrabold text-amber-300 ml-1">${statusText}</span>
+                    </div>
+                `;
+                scoreboardList.appendChild(card);
+            });
+        }
+
+        function renderDiceFace(val) {
+            const activeSet = new Set(DICE_PIPS[val] || [4]);
+            const isRedPip = (val === 1 || val === 6);
+            diceBtn.querySelectorAll('.pip').forEach((pip, idx) => {
+                pip.classList.toggle('active', activeSet.has(idx));
+                pip.classList.toggle('red-pip', activeSet.has(idx) && isRedPip);
+            });
+        }
+
+        function beginTurn() {
+            const p = getCurrentPlayer();
+            if (!p) return;
+
+            // Skip players who have already finished all 4 tokens
+            if (p.tokens.every(t => t.step === 56)) {
+                advanceToNextPlayer();
+                return;
+            }
+
+            phase = 'WAITING_ROLL';
+            validMoves = [];
+            updateHUD();
+
+            if (p.isAI) {
+                diceBtn.disabled = true;
+                diceBtn.classList.remove('pulse-ring');
+                diceLabel.textContent = 'AI TURN';
+                turnInstruction.textContent = `${p.name} is preparing to roll...`;
+                setTimeout(() => {
+                    if (phase === 'WAITING_ROLL' && getCurrentPlayer().id === p.id) {
+                        executeDiceRoll();
+                    }
+                }, 550);
+            } else {
+                diceBtn.disabled = false;
+                diceBtn.classList.add('pulse-ring');
+                diceLabel.textContent = 'ROLL';
+                turnInstruction.textContent = consecutiveSixes > 0
+                    ? `Bonus roll! (${consecutiveSixes}/2 sixes rolled)`
+                    : 'Tap dice or press Space to roll!';
+            }
+        }
+
+        function executeDiceRoll() {
+            if (phase !== 'WAITING_ROLL') return;
+            phase = 'ROLLING';
+            diceBtn.disabled = true;
+            diceBtn.classList.remove('pulse-ring');
+            diceBtn.classList.add('dice-rolling');
+            diceLabel.textContent = '...';
+            audio.diceRoll();
+
+            let flicks = 0;
+            const flickTimer = setInterval(() => {
+                renderDiceFace(Math.floor(Math.random() * 6) + 1);
+                flicks++;
+                if (flicks >= 6) {
+                    clearInterval(flickTimer);
+                    diceBtn.classList.remove('dice-rolling');
+                    finalizeDiceRoll();
+                }
+            }, 55);
+        }
+
+        function finalizeDiceRoll() {
+            const p = getCurrentPlayer();
+            diceValue = Math.floor(Math.random() * 6) + 1;
+            renderDiceFace(diceValue);
+            diceLabel.textContent = `ROLLED ${diceValue}`;
+
+            if (diceValue === 6) {
+                consecutiveSixes++;
+                if (consecutiveSixes >= 3) {
+                    logEvent(`${p.name} rolled three 6s in a row — turn forfeited!`, '#f87171');
+                    turnInstruction.textContent = 'Three 6s in a row! Turn forfeited.';
+                    consecutiveSixes = 0;
+                    setTimeout(() => advanceToNextPlayer(), 950);
+                    return;
+                }
+            } else {
+                consecutiveSixes = 0;
+            }
+
+            // Compute legal moves for current player
+            validMoves = computeLegalMoves(p, diceValue);
+
+            if (validMoves.length === 0) {
+                logEvent(`${p.name} rolled ${diceValue} — no legal moves.`, COLOR_META[p.id].primary);
+                turnInstruction.textContent = `Rolled ${diceValue}. No legal moves available.`;
+                setTimeout(() => {
+                    if (diceValue === 6) {
+                        // Even with no move, rolling a 6 grants another roll unless 3rd six
+                        beginTurn();
+                    } else {
+                        advanceToNextPlayer();
+                    }
+                }, 850);
+                return;
+            }
+
+            phase = 'SELECT_TOKEN';
+
+            // AI selects move automatically
+            if (p.isAI) {
+                turnInstruction.textContent = `${p.name} rolled ${diceValue}...`;
+                setTimeout(() => {
+                    if (phase === 'SELECT_TOKEN' && getCurrentPlayer().id === p.id) {
+                        const chosenMove = chooseBestAIMove(p, validMoves, diceValue);
+                        performMove(chosenMove);
+                    }
+                }, 520);
+                return;
+            }
+
+            // Check if all valid moves are functionally identical (e.g., multiple tokens in yard on a 6)
+            const distinctSteps = new Set(validMoves.map(m => m.fromStep));
+            if (autoMoveToggle.checked && (validMoves.length === 1 || distinctSteps.size === 1)) {
+                turnInstruction.textContent = `Rolled ${diceValue} — auto-moving token...`;
+                setTimeout(() => {
+                    if (phase === 'SELECT_TOKEN' && getCurrentPlayer().id === p.id) {
+                        performMove(validMoves[0]);
+                    }
+                }, 380);
+                return;
+            }
+
+            turnInstruction.textContent = `Rolled ${diceValue}! Tap a highlighted token to move.`;
+        }
+
+        function computeLegalMoves(player, roll) {
+            const moves = [];
+            player.tokens.forEach(token => {
+                if (token.step === 56) return; // Already finished
+
+                // Deploying from Home Yard requires a 6
+                if (token.step === -1) {
+                    if (roll === 6) {
+                        const destGlobal = getGlobalTrackIndex(player.id, 0);
+                        const captured = findCapturableOpponents(player.id, destGlobal);
+                        moves.push({
+                            token,
+                            fromStep: -1,
+                            toStep: 0,
+                            moveType: 'DEPLOY',
+                            capturedTokens: captured
+                        });
+                    }
+                    return;
+                }
+
+                // Moving on track or home stretch (exact roll required to reach 56)
+                const targetStep = token.step + roll;
+                if (targetStep <= 56) {
+                    let captured = [];
+                    let moveType = 'STEP';
+                    if (targetStep === 56) {
+                        moveType = 'HOME';
+                    } else if (targetStep <= 50) {
+                        const destGlobal = getGlobalTrackIndex(player.id, targetStep);
+                        captured = findCapturableOpponents(player.id, destGlobal);
+                        if (captured.length > 0) moveType = 'CAPTURE';
+                    }
+                    moves.push({
+                        token,
+                        fromStep: token.step,
+                        toStep: targetStep,
+                        moveType,
+                        capturedTokens: captured
+                    });
+                }
+            });
+            return moves;
+        }
+
+        function findCapturableOpponents(moverColorId, globalIdx) {
+            if (globalIdx === null || SAFE_INDICES.has(globalIdx)) return [];
+            const victims = [];
+            players.forEach(otherPlayer => {
+                if (otherPlayer.id === moverColorId) return;
+                otherPlayer.tokens.forEach(tok => {
+                    if (tok.step >= 0 && tok.step <= 50) {
+                        const tokGlobal = getGlobalTrackIndex(otherPlayer.id, tok.step);
+                        if (tokGlobal === globalIdx) {
+                            victims.push(tok);
+                        }
+                    }
+                });
+            });
+            return victims;
+        }
+
+        /**
+         * ============================================================================
+         * 7. SMART AI HEURISTIC ENGINE
+         * ============================================================================
+         */
+        function isSquareThreatened(colorId, step) {
+            if (step < 0 || step > 50) return false;
+            const gIdx = getGlobalTrackIndex(colorId, step);
+            if (SAFE_INDICES.has(gIdx)) return false;
+
+            for (const opp of players) {
+                if (opp.id === colorId) continue;
+                for (const tok of opp.tokens) {
+                    if (tok.step >= 0 && tok.step <= 50) {
+                        const oppGlobal = getGlobalTrackIndex(opp.id, tok.step);
+                        const dist = (gIdx - oppGlobal + 52) % 52;
+                        if (dist >= 1 && dist <= 6) return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        function chooseBestAIMove(player, moves, roll) {
+            let bestMove = moves[0];
+            let bestScore = -Infinity;
+
+            for (const move of moves) {
+                let score = 0;
+
+                // 1. Highest priority: Capturing opponent token(s)
+                if (move.capturedTokens.length > 0) {
+                    score += 120 + move.capturedTokens.length * 40;
+                }
+
+                // 2. Reaching the Central Home Goal
+                if (move.toStep === 56) {
+                    score += 105;
+                }
+
+                // 3. Deploying a new token out of the Yard on a 6
+                if (move.fromStep === -1 && move.toStep === 0) {
+                    score += 88;
+                }
+
+                // 4. Entering the protected colored Home Stretch
+                if (move.fromStep <= 50 && move.toStep >= 51 && move.toStep < 56) {
+                    score += 72;
+                }
+
+                // 5. Landing on a Star/Start Safe Square
+                if (move.toStep >= 0 && move.toStep <= 50) {
+                    const destGlobal = getGlobalTrackIndex(player.id, move.toStep);
+                    if (SAFE_INDICES.has(destGlobal)) {
+                        score += 55;
+                    }
+                }
+
+                // 6. Escaping an immediate 1..6 tile threat behind current square
+                if (isSquareThreatened(player.id, move.fromStep)) {
+                    score += 48;
+                }
+
+                // 7. Penalty for walking into an opponent's 1..6 tile strike zone
+                if (isSquareThreatened(player.id, move.toStep)) {
+                    score -= 42;
+                }
+
+                // 8. Slight preference to advance leading tokens closer to home
+                score += move.toStep * 0.45 + Math.random() * 2;
+
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestMove = move;
+                }
+            }
+
+            return bestMove;
+        }
+
+        /**
+         * ============================================================================
+         * 8. STEP-BY-STEP TOKEN ANIMATION & CAPTURE RESOLUTION
+         * ============================================================================
+         */
+        function animateSegment(token, targetCol, targetRow, durationMs, arcHeight = 0.35) {
+            return new Promise(resolve => {
+                const startCol = token.renderCol;
+                const startRow = token.renderRow;
+                const startTime = performance.now();
+
+                function tick(now) {
+                    const t = Math.min((now - startTime) / durationMs, 1);
+                    // Smooth ease-in-out
+                    const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+                    token.renderCol = startCol + (targetCol - startCol) * ease;
+                    token.renderRow = startRow + (targetRow - startRow) * ease - Math.sin(t * Math.PI) * arcHeight;
+                    token.scale = 1 + Math.sin(t * Math.PI) * 0.24;
+
+                    if (t < 1) {
+                        requestAnimationFrame(tick);
+                    } else {
+                        token.renderCol = targetCol;
+                        token.renderRow = targetRow;
+                        token.scale = 1;
+                        resolve();
+                    }
+                }
+                requestAnimationFrame(tick);
+            });
+        }
+
+        async function performMove(move) {
+            if (phase !== 'SELECT_TOKEN') return;
+            phase = 'ANIMATING';
+            validMoves = [];
+
+            const player = getCurrentPlayer();
+            const token = move.token;
+            const meta = COLOR_META[player.id];
+
+            if (move.fromStep === -1) {
+                // Deploy from Yard to Start Square (step 0)
+                token.step = 0;
+                const dest = getBoardCoords(player.id, token.index, 0);
+                audio.deploy();
+                await animateSegment(token, dest.col, dest.row, 260, 0.55);
+                logEvent(`${player.name} deployed a ${meta.label} token onto the board!`, meta.primary);
+            } else {
+                // Hop square-by-square along the path
+                const stepsCount = move.toStep - move.fromStep;
+                for (let s = 1; s <= stepsCount; s++) {
+                    const nextStep = move.fromStep + s;
+                    token.step = nextStep;
+                    const dest = getBoardCoords(player.id, token.index, nextStep);
+                    audio.hop(s);
+                    await animateSegment(token, dest.col, dest.row, 130, 0.32);
+                }
+            }
+
+            let earnedBonusRoll = (diceValue === 6);
+
+            // Check Safe Star Landing
+            if (token.step >= 0 && token.step <= 50) {
+                const gIdx = getGlobalTrackIndex(player.id, token.step);
+                if (STAR_ONLY_INDICES.has(gIdx)) {
+                    audio.safeStar();
+                    logEvent(`${player.name} landed safely on a Star square!`, '#fbbf24');
+                }
+            }
+
+            // Check Captures
+            if (move.capturedTokens.length > 0) {
+                earnedBonusRoll = true;
+                audio.capture();
+                for (const victim of move.capturedTokens) {
+                    const victimPlayer = players.find(pl => pl.id === victim.colorId);
+                    logEvent(`${player.name} captured ${victimPlayer.name}'s ${COLOR_META[victim.colorId].label} token! (+Bonus Roll)`, '#f43f5e');
+                    victim.step = -1;
+                    const yardPos = getBoardCoords(victim.colorId, victim.index, -1);
+                    await animateSegment(victim, yardPos.col, yardPos.row, 340, 0.75);
+                }
+            }
+
+            // Check Home Goal Completion
+            if (token.step === 56) {
+                earnedBonusRoll = true;
+                audio.homeGoal();
+                logEvent(`${player.name} brought a token HOME! (+Bonus Roll)`, '#34d399');
+
+                // Check if player has finished all 4 tokens
+                if (player.tokens.every(t => t.step === 56)) {
+                    if (!finishOrder.includes(player.id)) {
+                        finishOrder.push(player.id);
+                    }
+                    logEvent(`👑 ${player.name} has completed all 4 tokens!`, '#fbbf24');
+
+                    // End match when only 1 player remains (or all players finished)
+                    const remainingPlayers = players.filter(pl => !pl.tokens.every(t => t.step === 56));
+                    if (remainingPlayers.length <= 1) {
+                        if (remainingPlayers.length === 1 && !finishOrder.includes(remainingPlayers[0].id)) {
+                            finishOrder.push(remainingPlayers[0].id);
+                        }
+                        triggerVictory();
+                        return;
+                    }
+                    // Finished player does not take bonus roll; pass turn
+                    earnedBonusRoll = false;
+                }
+            }
+
+            updateHUD();
+
+            if (earnedBonusRoll) {
+                turnInstruction.textContent = `${player.name} earned a bonus roll!`;
+                setTimeout(() => beginTurn(), 320);
+            } else {
+                consecutiveSixes = 0;
+                setTimeout(() => advanceToNextPlayer(), 260);
+            }
+        }
+
+        function advanceToNextPlayer() {
+            consecutiveSixes = 0;
+            for (let i = 1; i <= players.length; i++) {
+                const candidateIdx = (currentTurnIdx + i) % players.length;
+                if (!players[candidateIdx].tokens.every(t => t.step === 56)) {
+                    currentTurnIdx = candidateIdx;
+                    beginTurn();
+                    return;
+                }
+            }
+            triggerVictory();
+        }
+
+        function triggerVictory() {
+            phase = 'GAME_OVER';
+            diceBtn.disabled = true;
+            diceBtn.classList.remove('pulse-ring');
+            audio.victoryFanfare();
+            updateHUD();
+
+            const champion = players.find(p => p.id === finishOrder[0]);
+            winnerHeadline.textContent = `${champion.name} Wins!`;
+            winnerHeadline.style.color = COLOR_META[champion.id].ring;
+
+            const medals = ['🥇 1st Place', '🥈 2nd Place', '🥉 3rd Place', '4th Place'];
+            finalRankingsList.innerHTML = finishOrder.map((pid, idx) => {
+                const pl = players.find(p => p.id === pid);
+                const meta = COLOR_META[pid];
+                return `
+                    <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-900/85 border border-slate-700/80">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-3.5 h-3.5 rounded-full" style="background:${meta.primary}"></span>
+                            <span class="text-sm font-bold text-white">${pl.name}</span>
+                        </div>
+                        <span class="text-xs font-extrabold text-amber-300">${medals[idx]}</span>
+                    </div>
+                `;
+            }).join('');
+
+            spawnConfetti();
+            setTimeout(() => {
+                victoryModal.classList.remove('hidden');
+            }, 650);
+        }
+
+        function spawnConfetti() {
+            const colors = ['#f43f5e', '#10b981', '#eab308', '#3b82f6', '#f97316', '#a855f7'];
+            confetti = [];
+            for (let i = 0; i < 110; i++) {
+                confetti.push({
+                    x: Math.random(),
+                    y: -Math.random() * 0.4,
+                    vx: (Math.random() - 0.5) * 0.25,
+                    vy: 0.22 + Math.random() * 0.35,
+                    size: 5 + Math.random() * 6,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    rot: Math.random() * Math.PI * 2,
+                    vrot: (Math.random() - 0.5) * 8
+                });
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 9. HIGH-DPI 15x15 ROYAL BOARD & TOKEN RENDERER
+         * ============================================================================
+         */
+        function resizeCanvas() {
+            const rect = boardContainer.getBoundingClientRect();
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = Math.round(rect.width * dpr);
+            canvas.height = Math.round(rect.height * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+
+        function drawStar(cx, cy, outerR, innerR, fillStyle, strokeStyle = null) {
+            ctx.save();
+            ctx.beginPath();
+            for (let i = 0; i < 10; i++) {
+                const r = i % 2 === 0 ? outerR : innerR;
+                const angle = (Math.PI / 5) * i - Math.PI / 2;
+                const x = cx + Math.cos(angle) * r;
+                const y = cy + Math.sin(angle) * r;
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.closePath();
+            ctx.fillStyle = fillStyle;
+            ctx.fill();
+            if (strokeStyle) {
+                ctx.strokeStyle = strokeStyle;
+                ctx.lineWidth = 1.2;
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        function drawArrow(cx, cy, size, direction, color) {
+            ctx.save();
+            ctx.translate(cx, cy);
+            const angles = { RIGHT: 0, DOWN: Math.PI / 2, LEFT: Math.PI, UP: -Math.PI / 2 };
+            ctx.rotate(angles[direction] || 0);
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.moveTo(size * 0.42, 0);
+            ctx.lineTo(-size * 0.25, -size * 0.34);
+            ctx.lineTo(-size * 0.1, 0);
+            ctx.lineTo(-size * 0.25, size * 0.34);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function drawYard(startCol, startRow, colorId, cell) {
+            const meta = COLOR_META[colorId];
+            const x = startCol * cell;
+            const y = startRow * cell;
+            const w = 6 * cell;
+
+            // Colored outer yard block
+            ctx.fillStyle = meta.primary;
+            ctx.fillRect(x, y, w, w);
+
+            // Inner ivory sanctuary square
+            const inset = cell * 1.05;
+            ctx.fillStyle = '#fffdf9';
+            ctx.beginPath();
+            ctx.roundRect(x + inset, y + inset, w - inset * 2, w - inset * 2, cell * 0.55);
+            ctx.fill();
+            ctx.strokeStyle = meta.dark;
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            // 4 circular token pedestals
+            meta.yardSlots.forEach(slot => {
+                const sx = (slot.col + 0.5) * cell;
+                const sy = (slot.row + 0.5) * cell;
+                ctx.fillStyle = meta.light;
+                ctx.beginPath();
+                ctx.arc(sx, sy, cell * 0.52, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = meta.primary;
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            });
+        }
+
+        function drawCenterHome(cell) {
+            const x0 = 6 * cell;
+            const y0 = 6 * cell;
+            const size = 3 * cell;
+            const cx = 7.5 * cell;
+            const cy = 7.5 * cell;
+
+            const triangles = [
+                { color: COLOR_META.RED.primary,    p1: [x0, y0],           p2: [x0, y0 + size] },
+                { color: COLOR_META.GREEN.primary,  p1: [x0, y0],           p2: [x0 + size, y0] },
+                { color: COLOR_META.YELLOW.primary, p1: [x0 + size, y0],    p2: [x0 + size, y0 + size] },
+                { color: COLOR_META.BLUE.primary,   p1: [x0, y0 + size],    p2: [x0 + size, y0 + size] }
+            ];
+
+            triangles.forEach(tri => {
+                ctx.fillStyle = tri.color;
+                ctx.beginPath();
+                ctx.moveTo(cx, cy);
+                ctx.lineTo(tri.p1[0], tri.p1[1]);
+                ctx.lineTo(tri.p2[0], tri.p2[1]);
+                ctx.closePath();
+                ctx.fill();
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+            });
+
+            // Royal Crown Emblem in dead center
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.arc(cx, cy, cell * 0.42, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#92400e';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+            drawStar(cx, cy, cell * 0.28, cell * 0.13, '#d97706');
+        }
+
+        function renderBoard(dt) {
+            const rect = boardContainer.getBoundingClientRect();
+            const size = rect.width;
+            const cell = size / 15;
+
+            ctx.clearRect(0, 0, size, size);
+
+            // 1. Base Ivory Track Background
+            ctx.fillStyle = '#fcfaf5';
+            ctx.fillRect(0, 0, size, size);
+
+            // 2. Colored Home Stretches (5 squares each)
+            Object.values(COLOR_META).forEach(meta => {
+                meta.homeStretch.forEach(sq => {
+                    ctx.fillStyle = meta.primary;
+                    ctx.fillRect(sq.col * cell, sq.row * cell, cell, cell);
+                });
+
+                // Colored Starting Square on Outer Track
+                const startSq = MAIN_TRACK[meta.startIdx];
+                ctx.fillStyle = meta.primary;
+                ctx.fillRect(startSq.col * cell, startSq.row * cell, cell, cell);
+            });
+
+            // 3. Subtle Tint on 4 Star Safe Squares
+            STAR_ONLY_INDICES.forEach(idx => {
+                const sq = MAIN_TRACK[idx];
+                ctx.fillStyle = '#fef3c7';
+                ctx.fillRect(sq.col * cell, sq.row * cell, cell, cell);
+            });
+
+            // 4. Crisp Grid Lines for Track Arms
+            ctx.strokeStyle = 'rgba(100, 116, 139, 0.45)';
+            ctx.lineWidth = 1;
+            for (let r = 0; r < 15; r++) {
+                for (let c = 0; c < 15; c++) {
+                    // Skip the 4 corner 6x6 yards and 3x3 center
+                    const inCorner = (r < 6 || r > 8) && (c < 6 || c > 8);
+                    const inCenter = (r >= 6 && r <= 8) && (c >= 6 && c <= 8);
+                    if (!inCorner && !inCenter) {
+                        ctx.strokeRect(c * cell, r * cell, cell, cell);
+                    }
+                }
+            }
+
+            // 5. Draw 4 Home Yards & Central Goal
+            drawYard(0, 0, 'RED', cell);
+            drawYard(9, 0, 'GREEN', cell);
+            drawYard(9, 9, 'YELLOW', cell);
+            drawYard(0, 9, 'BLUE', cell);
+            drawCenterHome(cell);
+
+            // 6. Safe Stars & Directional Entry Arrows
+            SAFE_INDICES.forEach(idx => {
+                const sq = MAIN_TRACK[idx];
+                const isColoredStart = !STAR_ONLY_INDICES.has(idx);
+                drawStar(
+                    (sq.col + 0.5) * cell,
+                    (sq.row + 0.5) * cell,
+                    cell * 0.34,
+                    cell * 0.16,
+                    isColoredStart ? '#ffffff' : '#f59e0b',
+                    isColoredStart ? null : '#b45309'
+                );
+            });
+
+            // Entry arrows pointing into each home column
+            drawArrow(0.5 * cell, 7.5 * cell, cell * 0.68, 'RIGHT', COLOR_META.RED.primary);
+            drawArrow(7.5 * cell, 0.5 * cell, cell * 0.68, 'DOWN', COLOR_META.GREEN.primary);
+            drawArrow(14.5 * cell, 7.5 * cell, cell * 0.68, 'LEFT', COLOR_META.YELLOW.primary);
+            drawArrow(7.5 * cell, 14.5 * cell, cell * 0.68, 'UP', COLOR_META.BLUE.primary);
+
+            // 7. Group Tokens by Board Cell for Clean Multi-Token Stacking
+            pulseTime += dt * 5;
+            const movableTokenIds = new Set(validMoves.map(m => m.token.id));
+            const allTokens = [];
+            players.forEach(pl => pl.tokens.forEach(t => allTokens.push(t)));
+
+            // Group stationary tokens occupying the exact same coordinates
+            const cellGroups = new Map();
+            allTokens.forEach(tok => {
+                const key = `${tok.renderCol.toFixed(2)}_${tok.renderRow.toFixed(2)}`;
+                if (!cellGroups.has(key)) cellGroups.set(key, []);
+                cellGroups.get(key).push(tok);
+            });
+
+            // Compute visual offset & scale for stacked tokens
+            const renderList = [];
+            cellGroups.forEach(group => {
+                const count = group.length;
+                group.forEach((tok, idx) => {
+                    let offsetX = 0;
+                    let offsetY = 0;
+                    let stackScale = 1;
+
+                    if (count > 1 && tok.step !== 56) {
+                        const angle = (Math.PI * 2 * idx) / count - Math.PI / 4;
+                        const dist = cell * (count === 2 ? 0.17 : 0.21);
+                        offsetX = Math.cos(angle) * dist;
+                        offsetY = Math.sin(angle) * dist;
+                        stackScale = count === 2 ? 0.84 : 0.76;
+                    }
+
+                    const isMovable = (phase === 'SELECT_TOKEN' && movableTokenIds.has(tok.id));
+                    renderList.push({
+                        tok,
+                        px: tok.renderCol * cell + offsetX,
+                        py: tok.renderRow * cell + offsetY,
+                        radius: cell * 0.36 * tok.scale * stackScale,
+                        isMovable
+                    });
+                });
+            });
+
+            // Sort so movable tokens render on top of non-movable tokens
+            renderList.sort((a, b) => (a.isMovable === b.isMovable ? 0 : a.isMovable ? 1 : -1));
+
+            // 8. Draw Tokens with 3D Pawn Styling & Pulsing Selection Rings
+            renderList.forEach(item => {
+                const { tok, px, py, radius, isMovable } = item;
+                const meta = COLOR_META[tok.colorId];
+
+                ctx.save();
+
+                // Pulsing golden halo for legal movable tokens
+                if (isMovable) {
+                    const pulse = (Math.sin(pulseTime) + 1) * 0.5;
+                    ctx.beginPath();
+                    ctx.arc(px, py, radius + 4 + pulse * 4, 0, Math.PI * 2);
+                    ctx.strokeStyle = `rgba(250, 204, 21, ${0.55 + pulse * 0.45})`;
+                    ctx.lineWidth = 3;
+                    ctx.stroke();
+
+                    ctx.beginPath();
+                    ctx.arc(px, py, radius + 2, 0, Math.PI * 2);
+                    ctx.fillStyle = 'rgba(254, 240, 138, 0.35)';
+                    ctx.fill();
+                }
+
+                // Drop Shadow
+                ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+                ctx.shadowBlur = 5;
+                ctx.shadowOffsetY = 2.5;
+
+                // Outer Token Base
+                ctx.fillStyle = meta.primary;
+                ctx.beginPath();
+                ctx.arc(px, py, radius, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.shadowColor = 'transparent';
+
+                // White Rim
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // Inner Crown Jewel Ring
+                ctx.fillStyle = meta.dark;
+                ctx.beginPath();
+                ctx.arc(px, py, radius * 0.56, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Top Gloss Highlight
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+                ctx.beginPath();
+                ctx.arc(px - radius * 0.22, py - radius * 0.22, radius * 0.24, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+            });
+
+            // 9. Victory Confetti Overlay
+            if (confetti.length > 0) {
+                confetti.forEach(c => {
+                    c.x += c.vx * dt;
+                    c.y += c.vy * dt;
+                    c.rot += c.vrot * dt;
+                    if (c.y > 1.05) c.y = -0.05;
+
+                    ctx.save();
+                    ctx.translate(c.x * size, c.y * size);
+                    ctx.rotate(c.rot);
+                    ctx.fillStyle = c.color;
+                    ctx.fillRect(-c.size / 2, -c.size / 2, c.size, c.size * 0.6);
+                    ctx.restore();
+                });
+            }
+        }
+
+        function animationLoop(ts) {
+            if (!lastFrameTs) lastFrameTs = ts;
+            const dt = Math.min((ts - lastFrameTs) / 1000, 0.1);
+            lastFrameTs = ts;
+
+            renderBoard(dt);
+            requestAnimationFrame(animationLoop);
+        }
+
+        /**
+         * ============================================================================
+         * 10. BOARD CLICK / TOUCH INTERACTION & EVENT LISTENERS
+         * ============================================================================
+         */
+        function handleBoardTap(clientX, clientY) {
+            if (phase !== 'SELECT_TOKEN') return;
+            const p = getCurrentPlayer();
+            if (!p || p.isAI) return;
+
+            const rect = canvas.getBoundingClientRect();
+            const cell = rect.width / 15;
+            const tapCol = (clientX - rect.left) / cell;
+            const tapRow = (clientY - rect.top) / cell;
+
+            // Find closest movable token within generous touch radius (0.85 cell units)
+            let bestMove = null;
+            let bestDist = 0.85;
+
+            validMoves.forEach(move => {
+                const tok = move.token;
+                const d = Math.hypot(tok.renderCol - tapCol, tok.renderRow - tapRow);
+                if (d < bestDist) {
+                    bestDist = d;
+                    bestMove = move;
+                }
+            });
+
+            if (bestMove) {
+                performMove(bestMove);
+            }
+        }
+
+        canvas.addEventListener('click', (e) => {
+            handleBoardTap(e.clientX, e.clientY);
+        });
+
+        diceBtn.addEventListener('click', () => {
+            if (phase === 'WAITING_ROLL' && !getCurrentPlayer()?.isAI) {
+                executeDiceRoll();
+            }
+        });
+
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' && setupModal.classList.contains('hidden') && victoryModal.classList.contains('hidden')) {
+                e.preventDefault();
+                if (phase === 'WAITING_ROLL' && !getCurrentPlayer()?.isAI) {
+                    executeDiceRoll();
+                } else if (phase === 'SELECT_TOKEN' && !getCurrentPlayer()?.isAI && validMoves.length === 1) {
+                    performMove(validMoves[0]);
+                }
+            }
+        });
+
+        // Setup Modal Buttons
+        document.querySelectorAll('.count-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                setupConfig.count = parseInt(e.currentTarget.dataset.count, 10);
+                renderSetupSeats();
+            });
+        });
+
+        document.getElementById('btnStartMatch').addEventListener('click', startMatch);
+
+        document.getElementById('btnOpenSetup').addEventListener('click', () => {
+            renderSetupSeats();
+            setupModal.classList.remove('hidden');
+        });
+
+        document.getElementById('btnPlayAgain').addEventListener('click', startMatch);
+
+        document.getElementById('btnChangeSetup').addEventListener('click', () => {
+            victoryModal.classList.add('hidden');
+            renderSetupSeats();
+            setupModal.classList.remove('hidden');
+        });
+
+        document.getElementById('btnSound').addEventListener('click', () => {
+            audio.muted = !audio.muted;
+            document.getElementById('iconSoundOn').classList.toggle('hidden', audio.muted);
+            document.getElementById('iconSoundOff').classList.toggle('hidden', !audio.muted);
+        });
+
+        // Initialize on Window Load
+        window.onload = () => {
+            resizeCanvas();
+            renderSetupSeats();
+            renderDiceFace(6);
+            requestAnimationFrame(animationLoop);
+        };
+    </script>
+</body>
+</html>
